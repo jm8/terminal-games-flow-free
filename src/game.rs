@@ -7,18 +7,22 @@ use ratatui::{
 };
 use terminal_games_sdk::terminput::Event;
 
+#[derive(PartialEq, Eq, Clone, Copy, Debug)]
 pub struct Point {
     pub x: i32,
     pub y: i32,
 }
 
+#[derive(Debug)]
 pub struct Pipe {
     endpoint0: Point,
     endpoint1: Point,
     path: Vec<Point>,
 }
 
+#[derive(Debug)]
 pub struct Game {
+    pub selected: Option<usize>,
     pub width: i32,
     pub height: i32,
     pub cursor: Point,
@@ -29,14 +33,15 @@ pub struct Game {
 impl Game {
     pub fn new() -> Self {
         Self {
+            selected: Some(0),
             width: 6,
             height: 6,
-            old_cursor: Point { x: 0, y: 0 },
-            cursor: Point { x: 0, y: 0 },
+            old_cursor: Point { x: 2, y: 2 },
+            cursor: Point { x: 2, y: 2 },
             pipes: vec![Pipe {
                 endpoint0: Point { x: 2, y: 2 },
                 endpoint1: Point { x: 4, y: 4 },
-                path: vec![],
+                path: vec![Point { x: 2, y: 2 }],
             }],
         }
     }
@@ -66,6 +71,22 @@ impl Game {
 
         self.cursor.x = self.cursor.x.clamp(0, self.width - 1);
         self.cursor.y = self.cursor.y.clamp(0, self.height - 1);
+
+        if self.cursor != self.old_cursor
+            && let Some(selected) = self.selected
+        {
+            if let Some(i) = self.pipes[selected]
+                .path
+                .iter()
+                .copied()
+                .position(|x| x == self.cursor)
+            {
+                self.pipes[selected].path.truncate(i + 1);
+            } else {
+                self.pipes[selected].path.push(self.cursor);
+            }
+        }
+        self.old_cursor = self.cursor;
     }
 
     pub fn render(&self, frame: &mut Frame) {
@@ -101,45 +122,91 @@ impl Game {
             }
         };
 
-        for x in 0..self.width as u16 {
-            for y in 0..self.height as u16 {
-                if x as i32 <= self.cursor.x - 1 {
-                    draw(
-                        0,
-                        Rect {
-                            x: 13 * x + 4,
-                            y: 6 * y + 3,
-                            width: 10,
-                            height: 1,
-                        },
-                        false,
-                    );
-                }
-                if x as i32 <= self.cursor.x && x > 0 {
-                    draw(
-                        0,
-                        Rect {
-                            x: 13 * x,
-                            y: 6 * y + 3,
-                            width: 10,
-                            height: 1,
-                        },
-                        false,
-                    );
-                }
-                if x == 0 {
-                    draw(
-                        0,
-                        Rect {
-                            x: 13 * x + 4,
-                            y: 6 * y + 2,
-                            width: 6,
-                            height: 3,
-                        },
-                        true,
-                    );
-                }
+        for (i, pipe) in self.pipes.iter().enumerate() {
+            for window in pipe.path.windows(2) {
+                let [a, b] = window else {
+                    panic!("size of 2");
+                };
+                let (dx, dy, w, h) = match (b.x - a.x, b.y - a.y) {
+                    (1, 0) => (6, 3, 14, 1),
+                    (0, 1) => (6, 3, 2, 7),
+                    (-1, 0) => (-6, 3, 14, 1),
+                    (0, -1) => (6, -3, 2, 7),
+                    _ => (0, 0, 0, 0),
+                };
+                draw(
+                    i as i32,
+                    Rect {
+                        x: (13 * a.x + dx) as u16,
+                        y: (6 * a.y + dy) as u16,
+                        width: w,
+                        height: h,
+                    },
+                    false,
+                );
+            }
+            for endpoint in [&pipe.endpoint0, &pipe.endpoint1] {
+                draw(
+                    i as i32,
+                    Rect {
+                        x: 13 * (endpoint.x as u16) + 4,
+                        y: 6 * (endpoint.y as u16) + 2,
+                        width: 6,
+                        height: 3,
+                    },
+                    true,
+                )
             }
         }
+
+        frame.render_widget(
+            Paragraph::new(format!("{:?}", self)).wrap(ratatui::widgets::Wrap { trim: false }),
+            Rect {
+                x: 0,
+                y: 40,
+                width: 80,
+                height: 40,
+            },
+        );
+        // for x in 0..self.width as u16 {
+        //     for y in 0..self.height as u16 {
+        //         if x as i32 <= self.cursor.x - 1 {
+        //             draw(
+        //                 0,
+        //                 Rect {
+        //                     x: 13 * x + 4,
+        //                     y: 6 * y + 3,
+        //                     width: 10,
+        //                     height: 1,
+        //                 },
+        //                 false,
+        //             );
+        //         }
+        //         if x as i32 <= self.cursor.x && x > 0 {
+        //             draw(
+        //                 0,
+        //                 Rect {
+        //                     x: 13 * x,
+        //                     y: 6 * y + 3,
+        //                     width: 10,
+        //                     height: 1,
+        //                 },
+        //                 false,
+        //             );
+        //         }
+        //         if x == 0 {
+        //             draw(
+        //                 0,
+        //                 Rect {
+        //                     x: 13 * x + 4,
+        //                     y: 6 * y + 2,
+        //                     width: 6,
+        //                     height: 3,
+        //                 },
+        //                 true,
+        //             );
+        //         }
+        //     }
+        // }
     }
 }
