@@ -89,14 +89,15 @@ impl Game {
                 frame.render_widget(Block::new().bg(Color::DarkGray), block.inner(rect));
             }
         }
-        let mut draw = |color: Color, rect: Rect, endpoint: Option<i32>| {
+        let mut draw = |i: i32, rect: Rect, endpoint: bool| {
+            let color = Color::Blue;
             frame.render_widget(Clear, rect);
             match endpoint {
-                Some(_) => frame.render_widget(
+                true => frame.render_widget(
                     Paragraph::new(format!("\n  01")).bg(color).fg(Color::Black),
                     rect,
                 ),
-                None => frame.render_widget(Block::new().bg(color), rect),
+                false => frame.render_widget(Block::new().bg(color), rect),
             }
         };
 
@@ -104,38 +105,38 @@ impl Game {
             for y in 0..self.height as u16 {
                 if x as i32 <= self.cursor.x - 1 {
                     draw(
-                        Color::Blue,
+                        0,
                         Rect {
                             x: 13 * x + 4,
                             y: 6 * y + 3,
                             width: 10,
                             height: 1,
                         },
-                        None,
+                        false,
                     );
                 }
                 if x as i32 <= self.cursor.x && x > 0 {
                     draw(
-                        Color::Blue,
+                        0,
                         Rect {
                             x: 13 * x,
                             y: 6 * y + 3,
                             width: 10,
                             height: 1,
                         },
-                        None,
+                        false,
                     );
                 }
                 if x == 0 {
                     draw(
-                        Color::Blue,
+                        0,
                         Rect {
                             x: 13 * x + 4,
                             y: 6 * y + 2,
                             width: 6,
                             height: 3,
                         },
-                        Some(1),
+                        true,
                     );
                 }
             }
