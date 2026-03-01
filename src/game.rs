@@ -9,6 +9,8 @@ use ratatui::{
 };
 use terminal_games_sdk::terminput::{Event, KeyCode};
 
+use crate::generate::{self, generate};
+
 #[derive(PartialEq, Eq, Clone, Copy, Debug)]
 pub struct Point {
     pub x: i32,
@@ -50,33 +52,47 @@ impl Game {
             height: 6,
             old_cursor: Point { x: 0, y: 0 },
             cursor: Point { x: 0, y: 0 },
-            pipes: vec![
-                Pipe {
-                    endpoint0: Point { x: 2, y: 2 },
-                    endpoint1: Point { x: 4, y: 4 },
+            // pipes: vec![
+            //     Pipe {
+            //         endpoint0: Point { x: 2, y: 2 },
+            //         endpoint1: Point { x: 4, y: 4 },
+            //         path: vec![],
+            //     },
+            //     Pipe {
+            //         endpoint0: Point { x: 1, y: 4 },
+            //         endpoint1: Point { x: 3, y: 3 },
+            //         path: vec![],
+            //     },
+            //     Pipe {
+            //         endpoint0: Point { x: 3, y: 5 },
+            //         endpoint1: Point { x: 5, y: 4 },
+            //         path: vec![],
+            //     },
+            //     Pipe {
+            //         endpoint0: Point { x: 1, y: 2 },
+            //         endpoint1: Point { x: 5, y: 3 },
+            //         path: vec![],
+            //     },
+            //     Pipe {
+            //         endpoint0: Point { x: 5, y: 0 },
+            //         endpoint1: Point { x: 3, y: 4 },
+            //         path: vec![],
+            //     },
+            // ],
+            pipes: generate(6, 6)
+                .iter()
+                .map(|((x1, y1), (x2, y2))| Pipe {
+                    endpoint0: Point {
+                        x: *x1 as i32,
+                        y: *y1 as i32,
+                    },
+                    endpoint1: Point {
+                        x: *x2 as i32,
+                        y: *y2 as i32,
+                    },
                     path: vec![],
-                },
-                Pipe {
-                    endpoint0: Point { x: 1, y: 4 },
-                    endpoint1: Point { x: 3, y: 3 },
-                    path: vec![],
-                },
-                Pipe {
-                    endpoint0: Point { x: 3, y: 5 },
-                    endpoint1: Point { x: 5, y: 4 },
-                    path: vec![],
-                },
-                Pipe {
-                    endpoint0: Point { x: 1, y: 2 },
-                    endpoint1: Point { x: 5, y: 3 },
-                    path: vec![],
-                },
-                Pipe {
-                    endpoint0: Point { x: 5, y: 0 },
-                    endpoint1: Point { x: 3, y: 4 },
-                    path: vec![],
-                },
-            ],
+                })
+                .collect(),
             backup_pipes: vec![],
         }
     }
@@ -118,10 +134,10 @@ impl Game {
                 KeyCode::Up => self.cursor.y -= 1,
                 KeyCode::Down => self.cursor.y += 1,
                 KeyCode::Char(c) => match c.to_ascii_lowercase() {
-                    'h' => self.cursor.x -= 1,
-                    'l' => self.cursor.x += 1,
-                    'j' => self.cursor.y += 1,
-                    'k' => self.cursor.y -= 1,
+                    'h' | 'a' => self.cursor.x -= 1,
+                    'l' | 'd' => self.cursor.x += 1,
+                    'j' | 's' => self.cursor.y += 1,
+                    'k' | 'w' => self.cursor.y -= 1,
                     ' ' if !self.just_finished => {
                         if self.selected.is_some() {
                             self.selected = None;
