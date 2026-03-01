@@ -5,7 +5,7 @@ use ratatui::{
     symbols::merge::MergeStrategy,
     widgets::{Block, Clear, Padding, Paragraph},
 };
-use terminal_games_sdk::terminput::Event;
+use terminal_games_sdk::terminput::{Event, KeyCode};
 
 #[derive(PartialEq, Eq, Clone, Copy, Debug)]
 pub struct Point {
@@ -13,7 +13,7 @@ pub struct Point {
     pub y: i32,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Pipe {
     endpoint0: Point,
     endpoint1: Point,
@@ -23,26 +23,86 @@ pub struct Pipe {
 #[derive(Debug)]
 pub struct Game {
     pub selected: Option<usize>,
+    just_finished: bool,
     pub width: i32,
     pub height: i32,
     pub cursor: Point,
     pub old_cursor: Point,
     pub pipes: Vec<Pipe>,
+    pub backup_pipes: Vec<Pipe>,
+}
+
+#[derive(Debug)]
+enum WhatIsHere {
+    Endpoint { i: usize },
+    Path { i: usize, j: usize },
+    Nothing,
 }
 
 impl Game {
     pub fn new() -> Self {
         Self {
-            selected: Some(0),
+            selected: None,
+            just_finished: false,
             width: 6,
             height: 6,
-            old_cursor: Point { x: 2, y: 2 },
-            cursor: Point { x: 2, y: 2 },
-            pipes: vec![Pipe {
-                endpoint0: Point { x: 2, y: 2 },
-                endpoint1: Point { x: 4, y: 4 },
-                path: vec![Point { x: 2, y: 2 }],
-            }],
+            old_cursor: Point { x: 0, y: 0 },
+            cursor: Point { x: 0, y: 0 },
+            pipes: vec![
+                Pipe {
+                    endpoint0: Point { x: 2, y: 2 },
+                    endpoint1: Point { x: 4, y: 4 },
+                    path: vec![],
+                },
+                Pipe {
+                    endpoint0: Point { x: 1, y: 4 },
+                    endpoint1: Point { x: 3, y: 3 },
+                    path: vec![],
+                },
+                Pipe {
+                    endpoint0: Point { x: 3, y: 5 },
+                    endpoint1: Point { x: 5, y: 4 },
+                    path: vec![],
+                },
+                Pipe {
+                    endpoint0: Point { x: 1, y: 2 },
+                    endpoint1: Point { x: 5, y: 3 },
+                    path: vec![],
+                },
+                Pipe {
+                    endpoint0: Point { x: 5, y: 0 },
+                    endpoint1: Point { x: 3, y: 4 },
+                    path: vec![],
+                },
+            ],
+            backup_pipes: vec![],
+        }
+    }
+
+    fn whatishere(&self, point: Point) -> WhatIsHere {
+        for (i, pipe) in self.pipes.iter().enumerate() {
+            if pipe.endpoint0 == point || pipe.endpoint1 == point {
+                return WhatIsHere::Endpoint { i };
+            }
+            if let Some(j) = pipe.path.iter().copied().position(|x| x == point) {
+                return WhatIsHere::Path { i, j };
+            }
+        }
+        WhatIsHere::Nothing
+    }
+
+    fn truncate_others(&mut self, selected: usize) {
+        let curr_pipe = self.pipes[selected].clone();
+        for (i, pipe) in self.pipes.iter_mut().enumerate() {
+            if i == selected {
+                continue;
+            }
+            pipe.path = self.backup_pipes[i]
+                .path
+                .iter()
+                .copied()
+                .take_while(|x| !curr_pipe.path.contains(x))
+                .collect()
         }
     }
 
@@ -51,15 +111,35 @@ impl Game {
             Event::FocusGained => (),
             Event::FocusLost => (),
             Event::Key(key) => match key.code {
-                terminal_games_sdk::terminput::KeyCode::Left => self.cursor.x -= 1,
-                terminal_games_sdk::terminput::KeyCode::Right => self.cursor.x += 1,
-                terminal_games_sdk::terminput::KeyCode::Up => self.cursor.y -= 1,
-                terminal_games_sdk::terminput::KeyCode::Down => self.cursor.y += 1,
-                terminal_games_sdk::terminput::KeyCode::Char(c) => match c.to_ascii_lowercase() {
+                KeyCode::Left => self.cursor.x -= 1,
+                KeyCode::Right => self.cursor.x += 1,
+                KeyCode::Up => self.cursor.y -= 1,
+                KeyCode::Down => self.cursor.y += 1,
+                KeyCode::Char(c) => match c.to_ascii_lowercase() {
                     'h' => self.cursor.x -= 1,
                     'l' => self.cursor.x += 1,
                     'j' => self.cursor.y += 1,
                     'k' => self.cursor.y -= 1,
+                    ' ' if !self.just_finished => {
+                        if self.selected.is_some() {
+                            self.selected = None;
+                        } else {
+                            match self.whatishere(self.cursor) {
+                                WhatIsHere::Endpoint { i } => {
+                                    self.selected = Some(i);
+                                    self.pipes[i].path = vec![self.cursor];
+                                    self.backup_pipes = self.pipes.clone();
+                                }
+                                WhatIsHere::Path { i, j } => {
+                                    self.selected = Some(i);
+                                    self.pipes[i].path.truncate(j + 1);
+                                    self.backup_pipes = self.pipes.clone();
+                                }
+                                WhatIsHere::Nothing => {}
+                            }
+                        }
+                        return;
+                    }
                     _ => (),
                 },
                 _ => (),
@@ -72,9 +152,21 @@ impl Game {
         self.cursor.x = self.cursor.x.clamp(0, self.width - 1);
         self.cursor.y = self.cursor.y.clamp(0, self.height - 1);
 
+        let whatishere = self.whatishere(self.cursor);
+
+        if self.cursor != self.old_cursor {
+            self.just_finished = false;
+        }
         if self.cursor != self.old_cursor
             && let Some(selected) = self.selected
         {
+            if let WhatIsHere::Endpoint { i } = whatishere
+                && self.selected.is_some_and(|selected| selected != i)
+            {
+                self.cursor = self.old_cursor;
+                return;
+            }
+
             if let Some(i) = self.pipes[selected]
                 .path
                 .iter()
@@ -84,9 +176,30 @@ impl Game {
                 self.pipes[selected].path.truncate(i + 1);
             } else {
                 self.pipes[selected].path.push(self.cursor);
+                if self.cursor != self.pipes[selected].path[0]
+                    && (self.cursor == self.pipes[selected].endpoint0
+                        || self.cursor == self.pipes[selected].endpoint1)
+                {
+                    self.selected = None;
+                    self.just_finished = true;
+                }
             }
+            self.truncate_others(selected);
         }
         self.old_cursor = self.cursor;
+    }
+
+    pub fn check_win(&self) -> bool {
+        let is_full = self.pipes.iter().map(|x| x.path.len()).sum::<usize>()
+            == (self.width * self.height) as usize;
+        let is_connected = self.pipes.iter().all(|pipe| {
+            pipe.path
+                .iter()
+                .filter(|x| **x == pipe.endpoint0 || **x == pipe.endpoint1)
+                .count()
+                == 2
+        });
+        is_full && is_connected
     }
 
     pub fn render(&self, frame: &mut Frame) {
@@ -107,15 +220,31 @@ impl Game {
                 .merge_borders(MergeStrategy::Exact);
             frame.render_widget(&block, rect);
             if selected {
-                frame.render_widget(Block::new().bg(Color::DarkGray), block.inner(rect));
+                frame.render_widget(
+                    Block::new().bg(if self.selected.is_some() {
+                        Color::DarkGray
+                    } else {
+                        Color::Black
+                    }),
+                    block.inner(rect),
+                );
             }
         }
         let mut draw = |i: i32, rect: Rect, endpoint: bool| {
-            let color = Color::Blue;
+            let color = match i {
+                0 => Color::Red,
+                1 => Color::Green,
+                2 => Color::Blue,
+                3 => Color::Yellow,
+                4 => Color::Cyan,
+                _ => Color::White,
+            };
             frame.render_widget(Clear, rect);
             match endpoint {
                 true => frame.render_widget(
-                    Paragraph::new(format!("\n  01")).bg(color).fg(Color::Black),
+                    Paragraph::new(format!("\n  {:02}", i))
+                        .bg(color)
+                        .fg(Color::Black),
                     rect,
                 ),
                 false => frame.render_widget(Block::new().bg(color), rect),
@@ -159,54 +288,6 @@ impl Game {
             }
         }
 
-        frame.render_widget(
-            Paragraph::new(format!("{:?}", self)).wrap(ratatui::widgets::Wrap { trim: false }),
-            Rect {
-                x: 0,
-                y: 40,
-                width: 80,
-                height: 40,
-            },
-        );
-        // for x in 0..self.width as u16 {
-        //     for y in 0..self.height as u16 {
-        //         if x as i32 <= self.cursor.x - 1 {
-        //             draw(
-        //                 0,
-        //                 Rect {
-        //                     x: 13 * x + 4,
-        //                     y: 6 * y + 3,
-        //                     width: 10,
-        //                     height: 1,
-        //                 },
-        //                 false,
-        //             );
-        //         }
-        //         if x as i32 <= self.cursor.x && x > 0 {
-        //             draw(
-        //                 0,
-        //                 Rect {
-        //                     x: 13 * x,
-        //                     y: 6 * y + 3,
-        //                     width: 10,
-        //                     height: 1,
-        //                 },
-        //                 false,
-        //             );
-        //         }
-        //         if x == 0 {
-        //             draw(
-        //                 0,
-        //                 Rect {
-        //                     x: 13 * x + 4,
-        //                     y: 6 * y + 2,
-        //                     width: 6,
-        //                     height: 3,
-        //                 },
-        //                 true,
-        //             );
-        //         }
-        //     }
-        // }
+        frame.render_widget(Paragraph::new(format!("{:?}", self.check_win())), area);
     }
 }
