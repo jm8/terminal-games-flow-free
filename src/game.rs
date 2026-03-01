@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 use ratatui::{
     Frame,
     layout::{Constraint, Layout, Rect, Spacing},
@@ -106,7 +108,7 @@ impl Game {
         }
     }
 
-    pub fn update(&mut self, event: Event) {
+    pub fn update(&mut self, event: Event, dt: Duration) {
         match event {
             Event::FocusGained => (),
             Event::FocusLost => (),

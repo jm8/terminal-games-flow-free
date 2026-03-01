@@ -12,6 +12,7 @@ use terminal_games_sdk::{
 use crate::game::Game;
 
 mod game;
+mod generate;
 
 #[used]
 static TERMINAL_GAMES_MANIFEST: &[u8] = include_bytes!("../terminal-games.json");
@@ -28,6 +29,8 @@ fn main() -> std::io::Result<()> {
 
     let mut game = Game::new();
 
+    let mut current_time = Instant::now();
+
     'outer: loop {
         if app::graceful_shutdown_poll() {
             break;
@@ -40,7 +43,9 @@ fn main() -> std::io::Result<()> {
                     _ => {}
                 }
             }
-            game.update(event);
+            let next_time = Instant::now();
+            game.update(event, next_time - current_time);
+            current_time = next_time;
         }
 
         terminal.draw(|frame| {
