@@ -7,3 +7,12 @@ edition = "2024"
 rand = "0.8.0"
 ratatui = { version = "0.30", default-features = false }
 terminal-games-sdk = { git = "https://github.com/terminal-games/terminal-games.git" }
+
+[build-dependencies]
+terminal-games-manifest = { git = "https://github.com/terminal-games/terminal-games.git" }
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+strip = true

@@ -14,8 +14,7 @@ use crate::game::Game;
 mod game;
 mod generate;
 
-#[used]
-static TERMINAL_GAMES_MANIFEST: &[u8] = include_bytes!("../terminal-games.json");
+terminal_games_sdk::embed_manifest!();
 
 const FRAME_DURATION: Duration = Duration::from_nanos(1_000_000_000 / 60);
 
@@ -32,11 +31,12 @@ fn main() -> std::io::Result<()> {
     let mut current_time = Instant::now();
 
     'outer: loop {
-        if app::graceful_shutdown_poll() {
+        if app::graceful_shutdown_poll()? {
             break;
         }
 
         for event in &mut terminal_reader {
+            let event = event?;
             if let Some(key_event) = event.as_key() {
                 match key_event {
                     terminput::key!(terminput::KeyCode::Char('q')) => break 'outer,

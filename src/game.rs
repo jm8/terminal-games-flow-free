@@ -123,31 +123,31 @@ impl Game {
                 KeyCode::Right => self.cursor.x += 1,
                 KeyCode::Up => self.cursor.y -= 1,
                 KeyCode::Down => self.cursor.y += 1,
+                KeyCode::Char(' ') | KeyCode::Enter if !self.just_finished => {
+                    if self.selected.is_some() {
+                        self.selected = None;
+                    } else {
+                        match self.whatishere(self.cursor) {
+                            WhatIsHere::Endpoint { i } => {
+                                self.selected = Some(i);
+                                self.pipes[i].path = vec![self.cursor];
+                                self.backup_pipes = self.pipes.clone();
+                            }
+                            WhatIsHere::Path { i, j } => {
+                                self.selected = Some(i);
+                                self.pipes[i].path.truncate(j + 1);
+                                self.backup_pipes = self.pipes.clone();
+                            }
+                            WhatIsHere::Nothing => {}
+                        }
+                    }
+                    return;
+                }
                 KeyCode::Char(c) => match c.to_ascii_lowercase() {
                     'h' | 'a' => self.cursor.x -= 1,
                     'l' | 'd' => self.cursor.x += 1,
                     'j' | 's' => self.cursor.y += 1,
                     'k' | 'w' => self.cursor.y -= 1,
-                    ' ' if !self.just_finished => {
-                        if self.selected.is_some() {
-                            self.selected = None;
-                        } else {
-                            match self.whatishere(self.cursor) {
-                                WhatIsHere::Endpoint { i } => {
-                                    self.selected = Some(i);
-                                    self.pipes[i].path = vec![self.cursor];
-                                    self.backup_pipes = self.pipes.clone();
-                                }
-                                WhatIsHere::Path { i, j } => {
-                                    self.selected = Some(i);
-                                    self.pipes[i].path.truncate(j + 1);
-                                    self.backup_pipes = self.pipes.clone();
-                                }
-                                WhatIsHere::Nothing => {}
-                            }
-                        }
-                        return;
-                    }
                     _ => (),
                 },
                 _ => (),
