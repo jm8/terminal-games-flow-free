@@ -9,7 +9,7 @@ use ratatui::{
 };
 use terminal_games_sdk::terminput::{Event, KeyCode};
 
-use crate::generate::{self, generate};
+use crate::generate::generate;
 
 #[derive(PartialEq, Eq, Clone, Copy, Debug)]
 pub struct Point {
@@ -79,7 +79,7 @@ impl Game {
             //         path: vec![],
             //     },
             // ],
-            pipes: generate(6, 6)
+            pipes: generate(6)
                 .iter()
                 .map(|((x1, y1), (x2, y2))| Pipe {
                     endpoint0: Point {
@@ -124,7 +124,7 @@ impl Game {
         }
     }
 
-    pub fn update(&mut self, event: Event, dt: Duration) {
+    pub fn update(&mut self, event: Event, _dt: Duration) {
         match event {
             Event::FocusGained => (),
             Event::FocusLost => (),

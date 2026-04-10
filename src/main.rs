@@ -1,4 +1,4 @@
-use ratatui::{Terminal, widgets::Paragraph};
+use ratatui::Terminal;
 use std::{
     io::Write,
     time::{Duration, Instant},
