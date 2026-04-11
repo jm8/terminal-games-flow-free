@@ -15,12 +15,26 @@ pub fn generate(n: usize) -> Vec<((usize, usize), (usize, usize))> {
         })
         .collect();
 
-    let thingus = thingi
-        .choose(&mut thread_rng())
-        .unwrap()
-        .iter()
-        .map(|&((a, b), (c, d))| ((a as usize, b as usize), (c as usize, d as usize)))
-        .collect();
+    let (bx, mx, by, my) = [
+        (0, 1, 0, 1),
+        (5, 0xff, 0, 1),
+        (5, 0xff, 5, 0xff),
+        (0, 1, 5, 0xff),
+    ]
+    .choose(&mut thread_rng())
+    .unwrap();
+
+    let mut thingus = thingi.choose(&mut thread_rng()).unwrap().clone();
+
+    thingus.shuffle(&mut thread_rng());
 
     thingus
+        .iter()
+        .map(|&((a, b), (c, d))| {
+            (
+                ((mx * a + bx) as usize, (my * b + by) as usize),
+                ((mx * c + bx) as usize, (my * d + by) as usize),
+            )
+        })
+        .collect()
 }

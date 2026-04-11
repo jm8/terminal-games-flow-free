@@ -34,6 +34,7 @@ pub struct Game {
     pub old_cursor: Point,
     pub pipes: Vec<Pipe>,
     pub backup_pipes: Vec<Pipe>,
+    pub completion_timer: Option<Duration>,
 }
 
 #[derive(Debug)]
@@ -52,33 +53,6 @@ impl Game {
             height: 6,
             old_cursor: Point { x: 0, y: 0 },
             cursor: Point { x: 0, y: 0 },
-            // pipes: vec![
-            //     Pipe {
-            //         endpoint0: Point { x: 2, y: 2 },
-            //         endpoint1: Point { x: 4, y: 4 },
-            //         path: vec![],
-            //     },
-            //     Pipe {
-            //         endpoint0: Point { x: 1, y: 4 },
-            //         endpoint1: Point { x: 3, y: 3 },
-            //         path: vec![],
-            //     },
-            //     Pipe {
-            //         endpoint0: Point { x: 3, y: 5 },
-            //         endpoint1: Point { x: 5, y: 4 },
-            //         path: vec![],
-            //     },
-            //     Pipe {
-            //         endpoint0: Point { x: 1, y: 2 },
-            //         endpoint1: Point { x: 5, y: 3 },
-            //         path: vec![],
-            //     },
-            //     Pipe {
-            //         endpoint0: Point { x: 5, y: 0 },
-            //         endpoint1: Point { x: 3, y: 4 },
-            //         path: vec![],
-            //     },
-            // ],
             pipes: generate(6)
                 .iter()
                 .map(|((x1, y1), (x2, y2))| Pipe {
@@ -94,6 +68,7 @@ impl Game {
                 })
                 .collect(),
             backup_pipes: vec![],
+            completion_timer: None,
         }
     }
 
@@ -124,7 +99,22 @@ impl Game {
         }
     }
 
-    pub fn update(&mut self, event: Event, _dt: Duration) {
+    pub fn update(&mut self, event: Event, dt: Duration) {
+        if self.check_win() && self.completion_timer.is_none() {
+            self.completion_timer = Some(Default::default());
+        }
+
+        self.completion_timer = self.completion_timer.map(|x| x + dt);
+
+        if self
+            .completion_timer
+            .is_some_and(|x| x > Duration::from_millis(500))
+        {
+            let cursor = self.cursor;
+            *self = Game::new();
+            self.cursor = cursor;
+        }
+
         match event {
             Event::FocusGained => (),
             Event::FocusLost => (),
@@ -275,9 +265,9 @@ impl Game {
                     panic!("size of 2");
                 };
                 let (dx, dy, w, h) = match (b.x - a.x, b.y - a.y) {
-                    (1, 0) => (6, 3, 14, 1),
+                    (1, 0) => (6, 3, 15, 1),
                     (0, 1) => (6, 3, 2, 7),
-                    (-1, 0) => (-6, 3, 14, 1),
+                    (-1, 0) => (-7, 3, 15, 1),
                     (0, -1) => (6, -3, 2, 7),
                     _ => (0, 0, 0, 0),
                 };
@@ -305,7 +295,5 @@ impl Game {
                 )
             }
         }
-
-        frame.render_widget(Paragraph::new(format!("{:?}", self.check_win())), area);
     }
 }
